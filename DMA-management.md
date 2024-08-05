@@ -23,7 +23,7 @@ a 'invalid_handler` for all others
 
 - device manager, for each declared device, register the corresponding interrupt, by declaring userisr_handler() to be called for the corresponding IT (something like interrupt_declare_userisr(IRQn);
 
-- GPDMA driver, for each of its own IT lines, register a DMA handler, by declaring user_gpdma_handler() to be called
+- GPDMA manager (or driver ???), for each of its own IT lines, register a DMA handler, by declaring user_gpdma_handler() to be called
 
 In that very case:
 
@@ -33,7 +33,7 @@ In that very case:
 
 All usual IRQ-related informations (channel status, etc.) need to be read through syscall API (sys_dma_get_chan_status(), and so on)
 
-ARCH-related dma_handler() should be implemented in interrupt manager, and call manager dma manager to get back dma-related descriptors
+ARCH-related dma_handler() should be implemented in dma manager, in interraction with interrupt manager
 
 To note:
 
