@@ -67,6 +67,13 @@ Once the DMA controller's channel is set, a stream definition looks like the fol
 
 **NOTE**: some fields, such as streamid, are typical datasheet related informations, and will not be checked by Sentry kernel. Others, such as target or source size, when targetting SHM, are checked against SHM properties.
 
+#### A note about DMA versus SHM
+
+A task can hold a stream that target another task's SHM, only if the shared memory has been previously explicitely shared by the SHM owner with the current task.
+
+When shared read-only, the SHM can only be used as source, while being shared with write permission allows to use it as destination.
+
+The ability to map or not a shared-memory do not impact the DMA subsystem. A DMA stream can target (as source or destination) a shared-memory that is strictly not mappable. This can be done, for e.g. for DMA chaining for which software access to middle content is forbidden.
 
 ### DMA subsystem architecture in sentry kernel
 
