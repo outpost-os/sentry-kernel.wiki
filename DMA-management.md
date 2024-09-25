@@ -1,46 +1,119 @@
 # DMA in Sentry
 
+## Hypothesis
+
+The following hypothesis are considered for the Sentry kernel DMA stack
+
+   * HYP1: The DMA considered in Sentry is general purpose DMA (GPDMA, DMA or SDMA depending on the datasheet naming). DMA2D is out of scope
+   * HYP2: There can be more than one DMA controller
+   * HYP3: There can be no DMA controller at all
+   * HYP4: There is a way to strictly associate each DMA channel with an IRQn identifier at interrupt controller level
+   * HYP5: The DMA controller may have strictly assigned channel for specific purposes (e.g. SPI memory to device copy)
+   * HYP6: The DMA controller supports, for each channel, interrupt rise for at least Transfer Complete and Error
+   * HYP7: a given task can manipulate from 0 to multiple DMA streams
+   * HYP8: a given DMA channel is strictly associated to a given task, and can't be shared
+   * HYP9: a memory-targetting (or sourcing) DMA stream can only interract with declared Sentry Shared Memories that are tagged as DMA-compatible
+   * HYP10: DMA streams are strictly build-time defined, and can be identified at run-time
+
 ## Generic model
 
-DMA in sentry is based on:
+### DMA streams definition
 
-- a GPDMA driver, at bsp level, with a generic high level API
-- a DMA manager, responsible for associating GPDMA driver with syscalls, so that various DMA-related syscalls are properly handled and emitted to driver level
+DMA streams are defined through device-tree. A stream hold all required elements so that it can be configured without requiring any supplementary informations from the calling task.
+This requires that, for a given DMA controller, the controller's channel must be explicitely defined. Channel ownership is specified at channel level, instead of stream level.
+
+**INFO**: this allow to have a clear vision of which task is proprietary of which channel.
+
+```c
+&gpdma1 {
+	status = "okay";
+	// About channels that are used
+	gpdma1_1: dma-channel@1 {
+		status = "okay";
+		outpost,owner = <0xbabe>; // owner task label
+	};
+};
+```
+
+Once the DMA controller's channel is set, a stream definition looks like the following:
+
+```c
+/{
+	reserved-memory {
+                shm_autotest_1: memory@2000a000 {
+			// mappable, dma allowed
+			reg = <0x2000a000 0x256>;
+			dma-pool;
+			outpost,shm;
+			outpost,label = <0xf00>;
+			outpost,owner = <0xbabe>;
+		};
+
+                // device-to-memory DMA stream
+		stream1 {
+			compatible = "dma-stream";
+			channel = <&gpdma1_1>;
+			streamid = <112>; // channel stream (af) identifier
+			prio = <STM32_DMA_PRIORITY_MEDIUM>;
+			source = <&usart1>;
+			dest = <&shm_autotest_1>;
+			size = <42>; // size to copy, in bytes
+			circular = <1 0>; // circular source, linear dest
+			outpost,label = <0xd01>; // task-level unique identifier for this stream
+		};
+        };
+};
+```
+
+**NOTE**: some fields, such as streamid, are typical datasheet related informations, and will not be checked by Sentry kernel. Others, such as target or source size, when targetting SHM, are checked against SHM properties.
+
+
+### DMA subsystem architecture in sentry kernel
+
+- a GPDMA driver, at bsp level, with a generic high level API. From one IP to another, the BSP part can be substitute without impacting its upper API, for portability. This is the single place where IP-Specific, and sometimes SoC-specific elements can be explicitely denoted
+- a DMA manager, responsible for associating GPDMA driver with syscalls gate, so that various DMA-related syscalls are properly handled and emitted to driver level. The manager must be SoC and arch generic.
 - a DMA interrupt subsystem, that is decomposed between:
    - GPDMA driver: low level interrtupt handling at GPDMA IP level
-   - ASM-Cortex-M level: IT handler entrypoint link. By now, there is a single userisr_handler(), hold by interrupt manager, for all non-kernel IT
+   - per-arch (e.g. ASM-Cortex-M) level: IT handler entrypoint link
 
-To note: DMA is a particular IP in terms of interrupt mgmt, as there is - typically - one interrupt per channel, and a complete (potentially non-contiguous - interrupt set that target the GPDMA controller.
+### Interrupt subsystem and DMA stack
 
-Note: do we consider that there is a single GPDMA controller per kernel instance ?
+By now, there is a single userisr_handler(), hold by interrupt manager, for all non-kernel IT. When the IRQn is a DMA-related IRQ. Sentry:
 
-while `userisr_handler(frame, IRQn)` is designed upon the fact that an IRQn is associated to a device handle which is owned by a task, DMA interrupt do not match this model. As a consequence, at Default_Handler (entrypoint) level, there are multiple way to handle DMAs:
+   * Get back the channel and controller associated to it
+   * get back the associated task handle, owner of the current stream
+   * call the kernel DMA-stack interrupt-related action
+   * push the interrupt to the task's input interrupt vector for userspace bottom-half execution
+   * if the task was not eligible, schedule the task (schedule does not mean elect)
 
-## DMA handler mode 1:
+### Task level DMA API
 
-Default Handler use a LUT instead of a switch case. This LUT only contains, at boot time, the usual ARCH-level handlers (fault, SVC), and
-a 'invalid_handler` for all others
+Manipulating DMA requires the capability CAP_DEV_DMA, as this capa is also owned by all streams.
 
-- device manager, for each declared device, register the corresponding interrupt, by declaring userisr_handler() to be called for the corresponding IT (something like interrupt_declare_userisr(IRQn);
+Configuring and setting streams is based on the following UAPI definition (Rust implementation and C export):
 
-- GPDMA manager (or driver ???), for each of its own IT lines, register a DMA handler, by declaring user_gpdma_handler() to be called
+   * `sys_get_dmahandle(dma_label: u32) -> Status`:
 
-In that very case:
+      Get back the dynamically forged handle associated with the build-time define label used for the stream in its device-tree definition (using the `outpost,label` field). The handle is received in the SVC Exchange area when Status is Ok.
 
-- userisr_handler() and user_gpdma_handler() are asm-cortex-m handlers (hold in handler.c) and are responsible for:
-   - userisr: check ownership (devh) and permission, and push back irqh to userspace
-   - dma: check ownership (dmah) and permission, and push back irqh to userspace
+   * `sys_dma_assign(dmah: handle) -> Status`:
 
-All usual IRQ-related informations (channel status, etc.) need to be read through syscall API (sys_dma_get_chan_status(), and so on)
+      Assign a given stream. The stream is assigned to the corresponding HW channel. Not started.
 
-ARCH-related dma_handler() should be implemented in dma manager, in interraction with interrupt manager
+   * `sys_dma_start(dmah: dmah_t) -> Status`:
 
-To note:
+      Start the previously assigned DMA stream. TC (and potentially Error) interrupts will rise
 
-- Any unregistered IRQn lead to invalid_handler() by default, and thus panic
-- the number of GPDMA controllers can be bigger than one, as the GPDMA driver is free to declare from one to multiple controller(s) interrupt lines
-- do user_gpdma_handler() needs to interract with GPDMA upper API (for what ?) or does it only push up the irqh value.
+   * `sys_dma_get_stream_info(dmah: dmah_t) -> Status`:
 
-This means that a LUT must be set at build time, and include a getter() and setter() API to declare interrupts.
-This allows the enable/disable DMA support (starting with CONFIG_HAS_GPDMA flag)
+      Get back informations about the current stream, including state (complete...) and error flags. Error flags are defined as generic and not IP-specific for portability
+   * `sys_dma_stop(dmah: dmah_t) -> Status`:
+
+      Stop a previously started DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
+
+   * `sys_dma_unassign(dmah: dmah_t) -> Status`:
+
+      Unassign current stream for the associated DMA controller's channel. This allows a given task to consecutively spawn different DMA streams using the same channel
+
+
 
