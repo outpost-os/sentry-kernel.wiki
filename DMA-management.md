@@ -80,8 +80,9 @@ The ability to map or not a shared-memory do not impact the DMA subsystem. A DMA
 
 ### DMA subsystem architecture in sentry kernel
 
-- a GPDMA driver, at bsp level, with a generic high level API. From one IP to another, the BSP part can be substitute without impacting its upper API, for portability. This is the single place where IP-Specific, and sometimes SoC-specific elements can be explicitely denoted
-- a DMA manager, responsible for associating GPDMA driver with syscalls gate, so that various DMA-related syscalls are properly handled and emitted to driver level. The manager must be SoC and arch generic.
+- a GPDMA driver, at bsp level, with a generic high level API. From one IP to another, the BSP part can be substitute without impacting its upper API, for portability. This is the single place where IP-Specific, and sometimes SoC-specific elements can be explicitely denoted. The GPDMA driver has no context
+- a DMA manager, responsible for associating GPDMA driver with syscalls gate, so that various DMA-related syscalls are properly handled and emitted to driver level. The manager must be SoC and arch generic. The DMA manager hold the stream list, their current state, and the ownership informations
+- DMA-related gate (kernel) and UAPI (user): implementation of the userspace/kernelspace interactions. The gate only interract with the manager, manipulating exclusiverly DMA handles
 - a DMA interrupt subsystem, that is decomposed between:
    - GPDMA driver: low level interrtupt handling at GPDMA IP level
    - per-arch (e.g. ASM-Cortex-M) level: IT handler entrypoint link
