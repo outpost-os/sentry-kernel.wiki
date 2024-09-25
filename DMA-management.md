@@ -107,7 +107,7 @@ Configuring and setting streams is based on the following UAPI definition (Rust 
 
       Get back the dynamically forged handle associated with the build-time define label used for the stream in its device-tree definition (using the `outpost,label` field). The handle is received in the SVC Exchange area when Status is Ok.
 
-   * `sys_dma_assign(dmah: handle) -> Status`:
+   * `sys_dma_assign(dmah: dmah_t) -> Status`:
 
       Assign a given stream. The stream is assigned to the corresponding HW channel. Not started.
 
