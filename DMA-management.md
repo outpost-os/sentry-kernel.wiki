@@ -69,6 +69,9 @@ Once the DMA controller's channel is set, a stream definition looks like the fol
 
 #### A note about DMA versus SHM
 
+As said in HYP9, a DMA stream that interract with memory can only target a declared shared memory. There is no other way to transfer to/from memory.
+DMA-compatible shared memory must hold the `dma-pool` attribute.
+
 A task can hold a stream that target another task's SHM, only if the shared memory has been previously explicitely shared by the SHM owner with the current task.
 
 When shared read-only, the SHM can only be used as source, while being shared with write permission allows to use it as destination.
