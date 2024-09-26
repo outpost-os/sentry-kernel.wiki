@@ -1,5 +1,11 @@
 # DMA in Sentry
 
+## DMA terms
+
+   * channel: A channel is a hardware slot of a DMA controller that aim to execute a given, configured, DMA transaction. A DMA controller usually have multiple channels.
+   * stream: A stream is the transaction itself, as defined and associated to a given channel. A stream can be configured, started, stopped, or in error
+   * DMA handle (Sentry specific) : see https://outpost-sentry.readthedocs.io/en/latest/concepts/archi_req.html#micro-kernel-design-handles for more informations
+
 ## Hypothesis
 
 The following hypothesis are considered for the Sentry kernel DMA stack
@@ -10,19 +16,19 @@ The following hypothesis are considered for the Sentry kernel DMA stack
    * HYP4: There is a way to strictly associate each DMA channel with an IRQn identifier at interrupt controller level
    * HYP5: The DMA controller may have strictly assigned channel for specific purposes (e.g. SPI memory to device copy)
    * HYP6: The DMA controller supports, for each channel, interrupt rise for at least Transfer Complete and Error
-   * HYP7: a given task can manipulate from 0 to multiple DMA streams
-   * HYP8: a given DMA channel is strictly associated to a given task, and can't be shared
-   * HYP9: a memory-targetting (or sourcing) DMA stream can only interract with declared Sentry Shared Memories that are tagged as DMA-compatible
+   * HYP7: A given task can manipulate from 0 to multiple DMA streams
+   * HYP8: A given DMA channel is strictly associated to a given task, and can't be shared
+   * HYP9: A memory-targetting (or sourcing) DMA stream can only interact with declared Sentry Shared Memories that are tagged as DMA-compatible
    * HYP10: DMA streams are strictly build-time defined, and can be identified at run-time
 
 ## Generic model
 
 ### DMA streams definition
 
-DMA streams are defined through device-tree. A stream hold all required elements so that it can be configured without requiring any supplementary informations from the calling task.
-This requires that, for a given DMA controller, the controller's channel must be explicitely defined. Channel ownership is specified at channel level, instead of stream level.
+DMA streams are defined through device-tree. A stream holds all required elements so that it can be configured without requiring any supplementary informations from the calling task.
+It is required that for a given DMA controller, the controller's channel must be explicitely defined. Channel ownership is specified at channel level, instead of stream level.
 
-**INFO**: this allow to have a clear vision of which task is proprietary of which channel.
+**INFO**: This allows to have a clear vision of which task is proprietary of which channel.
 
 ```c
 &gpdma1 {
@@ -53,7 +59,7 @@ Once the DMA controller's channel is set, a stream definition looks like the fol
 		stream1 {
 			compatible = "dma-stream";
 			channel = <&gpdma1_1>;
-			streamid = <112>; // channel stream (af) identifier
+			streamid = <112>; // channel stream alternate-function identifier (see datasheet)
 			prio = <STM32_DMA_PRIORITY_MEDIUM>;
 			source = <&usart1>;
 			dest = <&shm_autotest_1>;
@@ -65,23 +71,23 @@ Once the DMA controller's channel is set, a stream definition looks like the fol
 };
 ```
 
-**NOTE**: some fields, such as streamid, are typical datasheet related informations, and will not be checked by Sentry kernel. Others, such as target or source size, when targetting SHM, are checked against SHM properties.
+**NOTE**: some fields, such as `streamid`, are typical datasheet related informations, and will not be checked by Sentry kernel. Others, such as target or source size, when targetting SHM, are checked against SHM properties.
 
 #### A note about DMA versus SHM
 
-As said in HYP9, a DMA stream that interract with memory can only target a declared shared memory. There is no other way to transfer to/from memory.
+As said in HYP9, a DMA stream that interracts with memory can only target a declared shared memory. There is no other way to transfer to/from memory.
 DMA-compatible shared memory must hold the `dma-pool` attribute.
 
-A task can hold a stream that target another task's SHM, only if the shared memory has been previously explicitely shared by the SHM owner with the current task.
+A task can hold a stream that targets another task's SHM, only if the shared memory has been previously explicitely shared by the SHM owner with the current task.
 
 When shared read-only, the SHM can only be used as source, while being shared with write permission allows to use it as destination.
 
-The ability to map or not a shared-memory do not impact the DMA subsystem. A DMA stream can target (as source or destination) a shared-memory that is strictly not mappable. This can be done, for e.g. for DMA chaining for which software access to middle content is forbidden.
+The ability to map or not a shared-memory does not impact the DMA subsystem. A DMA stream can target (as source or destination) a shared-memory that is strictly not mappable. This can be done, for e.g. for DMA chaining for which software access to middle content is forbidden.
 
 ### DMA subsystem architecture in sentry kernel
 
-- a GPDMA driver, at bsp level, with a generic high level API. From one IP to another, the BSP part can be substitute without impacting its upper API, for portability. This is the single place where IP-Specific, and sometimes SoC-specific elements can be explicitely denoted. The GPDMA driver has no context
-- a DMA manager, responsible for associating GPDMA driver with syscalls gate, so that various DMA-related syscalls are properly handled and emitted to driver level. The manager must be SoC and arch generic. The DMA manager hold the stream list, their current state, and the ownership informations
+- a GPDMA driver, at bsp level, with a generic high level API. From one IP to another, the BSP part can be substituted without impacting its upper API, for portability. This is the single place where IP-Specific, and sometimes SoC-specific elements can be explicitely denoted. The GPDMA driver has no context
+- a DMA manager, responsible for associating GPDMA driver with syscalls gate, so that various DMA-related syscalls are properly handled and emitted to driver level. The manager must be SoC and arch generic. The DMA manager holds the stream list, their current state, and the ownership informations
 - DMA-related gate (kernel) and UAPI (user): implementation of the userspace/kernelspace interactions. The gate only interract with the manager, manipulating exclusiverly DMA handles
 - a DMA interrupt subsystem, that is decomposed between:
    - GPDMA driver: low level interrtupt handling at GPDMA IP level
@@ -89,13 +95,13 @@ The ability to map or not a shared-memory do not impact the DMA subsystem. A DMA
 
 ### Interrupt subsystem and DMA stack
 
-By now, there is a single userisr_handler(), hold by interrupt manager, for all non-kernel IT. When the IRQn is a DMA-related IRQ. Sentry:
+By now, there is a single `userisr_handler()` IRQ handle, held by Interrupt manager, for all non-kernel IT. When the IRQn is a DMA-related IRQ. Sentry:
 
-   * Get back the channel and controller associated to it
-   * get back the associated task handle, owner of the current stream
-   * call the kernel DMA-stack interrupt-related action
-   * push the interrupt to the task's input interrupt vector for userspace bottom-half execution
-   * if the task was not eligible, schedule the task (schedule does not mean elect)
+   * Gets back the channel and controller associated to it
+   * Gets back the associated task handle, owner of the current stream
+   * calls the kernel DMA-stack interrupt-related action
+   * Pushes the interrupt to the task's input interrupt vector for userspace bottom-half execution
+   * if the task was not eligible, schedules the task (scheduling does not mean electing, see https://outpost-sentry.readthedocs.io/en/latest/sw_architecture/schedulers.html about sheduling)
 
 ### Task level DMA API
 
