@@ -109,26 +109,26 @@ Manipulating DMA requires the capability CAP_DEV_DMA, as this capa is also owned
 
 Configuring and setting streams is based on the following UAPI definition (Rust implementation and C export):
 
-   * `sys_get_dmahandle(dma_label: u32) -> Status`:
+   * `sys_get_dma_stream_handle(dma_label: u32) -> Status`:
 
       Get back the dynamically forged handle associated with the build-time define label used for the stream in its device-tree definition (using the `outpost,label` field). The handle is received in the SVC Exchange area when Status is Ok.
 
-   * `sys_dma_assign(dmah: dmah_t) -> Status`:
+   * `sys_dma_assign_stream(dmah: dmah_t) -> Status`:
 
       Assign a given stream. The stream is assigned to the corresponding HW channel. Not started.
 
-   * `sys_dma_start(dmah: dmah_t) -> Status`:
+   * `sys_dma_start_stream(dmah: dmah_t) -> Status`:
 
       Start the previously assigned DMA stream. TC (and potentially Error) interrupts will rise
 
-   * `sys_dma_get_stream_info(dmah: dmah_t) -> Status`:
+   * `sys_dma_get_stream_status(dmah: dmah_t) -> Status`:
 
       Get back informations about the current stream, including state (complete...) and error flags. Error flags are defined as generic and not IP-specific for portability
-   * `sys_dma_stop(dmah: dmah_t) -> Status`:
+   * `sys_dma_stop_stream(dmah: dmah_t) -> Status`:
 
       Stop a previously started DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
 
-   * `sys_dma_unassign(dmah: dmah_t) -> Status`:
+   * `sys_dma_unassign_stream(dmah: dmah_t) -> Status`:
 
       Unassign current stream for the associated DMA controller's channel. This allows a given task to consecutively spawn different DMA streams using the same channel
 
