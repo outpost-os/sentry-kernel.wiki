@@ -105,6 +105,8 @@ By now, there is a single `userisr_handler()` IRQ handle, held by Interrupt mana
 As DMA events, such as Error or Transfer complete are consolidated events, the effective interrupt identifier (i.e. IRQn), is not pushed up to the task. Instead, the kernel push the `{ dmah, event_type }` couple, so that the userspace task immediatly which stream as emitted the given event, without having to resolve any HW-related IRQ identifier.
 This interface is highly efficient when using memory-to-memory streams, for which the notion of IRQn is perfectly useless at task level.
 
+DMA events can be listened with the `sys_wait_for_event()` syscall using the newly declared EVENT_TYPE_DMA (see https://outpost-sentry.readthedocs.io/en/latest/uapi/syscalls.html#sys-wait-for-event).
+
 ### Task level DMA API
 
 Manipulating DMA requires the capability CAP_DEV_DMA, as this capa is also owned by all streams.
