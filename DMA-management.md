@@ -78,11 +78,10 @@ Once the DMA controller's channel is set, a stream definition looks like the fol
 As said in HYP9, a DMA stream that interracts with memory can only target a declared shared memory. There is no other way to transfer to/from memory.
 DMA-compatible shared memory must hold the `dma-pool` attribute.
 
-A task can hold a stream that targets another task's SHM, only if the shared memory has been previously explicitely shared by the SHM owner with the current task.
+Although, there is no runtime-check of the SHM ownership/user-access between a DMA stream owner and a SHM owner or user. It is considered that:
 
-When shared read-only, the SHM can only be used as source, while being shared with write permission allows to use it as destination.
-
-The ability to map or not a shared-memory does not impact the DMA subsystem. A DMA stream can target (as source or destination) a shared-memory that is strictly not mappable. This can be done, for e.g. for DMA chaining for which software access to middle content is forbidden.
+   * ownership is DTS-based declared, and under the project integrator responsability, like the inclusion of the `dma-pool` attribute
+   * assigning or starting a DMA stream that targets a SHM that is, at build time, not under the task ownership is not considered. This is mostly because this would include complex kernel algorithm in order to prevent SHM credentials update or user assignation once a DMA stream is assigned or started, making this API both more complex and less efficient. As a consequence, the control of which task can spawn DMA streams targetting a `dma-pool` SHM stays under the integrator's responsability.
 
 ### DMA subsystem architecture in sentry kernel
 
@@ -100,8 +99,11 @@ By now, there is a single `userisr_handler()` IRQ handle, held by Interrupt mana
    * Gets back the channel and controller associated to it
    * Gets back the associated task handle, owner of the current stream
    * calls the kernel DMA-stack interrupt-related action
-   * Pushes the interrupt to the task's input interrupt vector for userspace bottom-half execution
+   * Pushes the DMA event to the task's input DMA events vector for userspace bottom-half execution
    * if the task was not eligible, schedules the task (scheduling does not mean electing, see https://outpost-sentry.readthedocs.io/en/latest/sw_architecture/schedulers.html about sheduling)
+
+As DMA events, such as Error or Transfer complete are consolidated events, the effective interrupt identifier (i.e. IRQn), is not pushed up to the task. Instead, the kernel push the `{ dmah, event_type }` couple, so that the userspace task immediatly which stream as emitted the given event, without having to resolve any HW-related IRQ identifier.
+This interface is highly efficient when using memory-to-memory streams, for which the notion of IRQn is perfectly useless at task level.
 
 ### Task level DMA API
 
@@ -123,7 +125,12 @@ Configuring and setting streams is based on the following UAPI definition (Rust 
 
    * `sys_dma_get_stream_status(dmah: dmah_t) -> Status`:
 
-      Get back informations about the current stream, including state (complete...) and error flags. Error flags are defined as generic and not IP-specific for portability
+      Get back informations about the dynamic state of the current stream. Error flags are defined as generic and not IP-specific for portability. This API is made to be performant and use in userspace bottom-halves.
+
+   * `sys_dma_get_stream_info(dmah: dmah_t) -> Status`:
+
+      Get back informations about the stream declaration. All these infos are mostly build-time forged, and avoid any devicetree parsing at application level, using this structure instead. This API is not made to be highly performant, in opposition with the `sys_dma_get_stream_status()` one.
+
    * `sys_dma_stop_stream(dmah: dmah_t) -> Status`:
 
       Stop a previously started DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
