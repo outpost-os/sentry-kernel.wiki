@@ -196,3 +196,8 @@ The upper Rust and C layers would then be implemented in:
    * shield library for the C runtime
 
 The shield library for the C runtime will then no more hold the POSIX compliance implementation, which would be pushed up to a higher level interface library responsible exclusively of the POSIX compliance.
+
+These two libraries are then:
+
+   * responsible of the "higher level API" over the bare libUAPI interface of Sentry
+   * responsible of the basic runtime support, including ldscript natural and automatic delivering, `__init` and `__fini` symbols, and SSP support.
