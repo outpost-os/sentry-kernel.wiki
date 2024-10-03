@@ -1,3 +1,5 @@
+**NOTE: this page is a specification draft**
+
 # About UAPI
 
 UAPI is library, defined as a Rust crate responsible for delivering a programmative interface for all kernelspace userspace interactions to upper layers.
