@@ -64,9 +64,12 @@ The target architecture is the following:
 UAPI crate, that is stored in the Sentry kernel repository, hold the syscall and svc_exchange modules
 
 
-### manipulating handles
+### Rust objects and C access to the same ressource
 
-#### Task handles
+
+#### Example with task handles
+
+A typical Rust oriented implementation of task handles would be the following:
 
 ```rust
 struct Task<'a> {
@@ -98,6 +101,42 @@ impl TaskHandle {
 fn main() {
     let mut task_handle = TaskHandle { label: 0xAA };
     task_handle.send_signal(Signal::Pipe);
+}
+```
+
+As Rust object is a notion that has no C equivalent, manipulating a task handle in C would be:
+
+```c
+Status get_task_handle(uint32_t label, taskh_t * handle)
+{
+    Status res = sys_get_task_handle(label);
+    switch (res) {
+        case STATUS_OK:
+            copy_to_user(handle, sizeof(taskh_t);
+            break;
+        default:
+            break;
+
+    return res;
+}
+
+Status send_ipc(taskh_t target, uint8_t *msg, size_t len)
+{
+    Status res;
+    if (unlikely(len > SVC_EXCHANGE_LEN) {
+        res = STATUS_INVALID;
+        goto end;
+    }
+    copy_from_user(msg, len);
+    res = sys_send_ipc(target, len);
+end:
+    return res;
+}
+
+Status send_signal(taskh_t target, Signal sig)
+{
+    Status res = sys_send_signal(target, sig);
+    return res;
 }
 ```
 
