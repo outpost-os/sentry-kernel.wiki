@@ -62,28 +62,28 @@ UAPI crate, that is stored in the Sentry kernel repository, hold the syscall and
 
 ```rust
 struct Task<'a> {
-    r_handle: &'a TaskHandle
-    r_label: u32
+    handle: &'a TaskHandle
+    label: u32
 }
 
 struct TaskHandle {
-    c_handle: u32
+    identifier: u32
 }
 
 impl<'a> Task<'a> {
     /// get back handle from label set at object creation time
     fn get_handle(&self) => Status {
-        syscall::get_task_handle(self.r_label)?svc_exchange::copy_from(u32, &self.r_handle.c_handle)
+        syscall::get_task_handle(self.r_label)?svc_exchange::copy_from(u32, &self.r_handle.identifier)
     }
 }
 
 impl TaskHandle {
 
     fn send_ipc(&self, target: TaskHandle, ipc: IpcMessage) => Status {
-        svc_exchange::copy_to(ipc)?syscall::send_ipc(target, ipc.len)
+        svc_exchange::copy_to(ipc)?syscall::send_ipc(target.identifier, ipc.len)
     }
     fn send_signal(&self, target: TaskHandle, sig: Signal) => Status {
-        syscall::send_signal(target, sig)
+        syscall::send_signal(target.identifier, sig)
     }
 }
 
