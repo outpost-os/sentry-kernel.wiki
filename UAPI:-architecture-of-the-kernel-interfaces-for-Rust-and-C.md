@@ -188,7 +188,7 @@ fn main() {
 
 ### Role repartition
 
-In the newly defined architecture, the UAPI would be only responsible for delivering the syscall, systypes and svc_exhange public interfce.
+In the newly defined architecture, the UAPI would be only responsible for delivering the `syscall`, `systypes` and `svc_exhange` public interface.
 
 The upper Rust and C layers would then be implemented in:
 
