@@ -78,12 +78,6 @@ impl<'a> Task<'a> {
 }
 
 impl TaskHandle {
-    fn map<'a>(&'a mut self) -> Task<'a> {
-        println!("mapping");
-        Task {
-            r_handle: self
-        }
-    }
 
     fn send_ipc(&self, target: TaskHandle, ipc: IpcMessage) => Status {
         svc_exchange::copy_to(ipc)?syscall::send_ipc(target, ipc.len)
