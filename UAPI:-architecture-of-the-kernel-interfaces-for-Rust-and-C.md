@@ -73,46 +73,48 @@ A typical Rust oriented implementation of task handles would be the following:
 
 ```rust
 struct Task<'a> {
-    handle: &'a TaskHandle
+    label: &'a TaskLabel
+    handle: u32
 }
 
-struct TaskHandle {
+struct TaskLabel {
     label: u32,
-    identifier: u32
 }
 
 impl<'a> Task<'a> {
 
     fn send_ipc(&self, ipc: IpcMessage) => Status {
-        svc_exchange::copy_to(ipc)?syscall::send_ipc(self.handle.identifier, ipc.len)
+        svc_exchange::copy_to(ipc)?syscall::send_ipc(self.handle, ipc.len)
     }
     fn send_signal(&self, sig: Signal) => Status {
-        syscall::send_signal(self.handle.identifier, sig)
+        syscall::send_signal(self.handle, sig)
     }
     fn start(&self) => Status {
-        syscall::start(self.handle.identifier)
+        syscall::start(self.handle)
     }
 
 }
 
-impl TaskHandle {
+impl TaskLabel {
 
     /// get back handle from label set at object creation time
     /// Returns a Task object on success, or Status from consecutively the syscall and the exchange primitive
-    fn get(&self) => <Task, Status> {
+    fn get_handle(&self) => <Task, Status> {
+        let mut Syshandle;
         match (syscall::get_task_handle(self.label)) {
-           Status::Ok => (svc_exchange::copy_from(u32, &identifier)),
+           Status::Ok => (svc_exchange::copy_from(u32, &SysHandle)),
            any_err => (return any_err),
         }
         Task {
-            handle: self
+            label: self,
+            handle: SysHandle
         }
     }
 }
 
 fn main() {
-    let mut task_handle = TaskHandle(label: 0xf0010022, identifier: 0);
-    let mut Task = task_handle.get();
+    let mut task_label = TaskLabel(label: 0xf0010022);
+    let mut Task = task_label.get_handle();
     task.send_signal(Signal::Pipe);
 }
 ```
