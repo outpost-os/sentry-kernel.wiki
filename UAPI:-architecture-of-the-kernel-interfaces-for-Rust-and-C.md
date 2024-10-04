@@ -83,11 +83,11 @@ struct TaskHandle {
 
 impl<'a> Task<'a> {
 
-    fn send_ipc(&self, target: TaskHandle, ipc: IpcMessage) => Status {
-        svc_exchange::copy_to(ipc)?syscall::send_ipc(target.identifier, ipc.len)
+    fn send_ipc(&self, ipc: IpcMessage) => Status {
+        svc_exchange::copy_to(ipc)?syscall::send_ipc(self.handle.identifier, ipc.len)
     }
-    fn send_signal(&self, target: TaskHandle, sig: Signal) => Status {
-        syscall::send_signal(target.identifier, sig)
+    fn send_signal(&self, sig: Signal) => Status {
+        syscall::send_signal(self.handle.identifier, sig)
     }
 
 }
