@@ -73,7 +73,7 @@ These two libraries are then:
    * responsible of the "higher level API" over the bare libUAPI interface of Sentry
    * responsible of the basic runtime support, including ldscript natural and automatic delivering, `__init` and `__fini` symbols, and SSP support.
 
-
+![UAPI architecture](https://lucid.app/publicSegments/view/9b44d09d-98ce-4b59-828d-6ae509a47c2e/image.png)
 
 ### Rust objects and C access to the same ressource
 
