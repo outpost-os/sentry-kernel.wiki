@@ -116,7 +116,7 @@ impl TaskLabel {
 }
 
 fn main() {
-    let mut task_label = TaskLabel(label: 0xf0010022);
+    let task_label = TaskLabel(label: 0xf0010022);
     let mut task = task_label.get_handle();
     task.send_signal(Signal::Pipe);
 }
