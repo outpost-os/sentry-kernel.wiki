@@ -203,12 +203,12 @@ fn main() {
 
 ### Role repartition
 
-In the newly defined architecture, the UAPI would be only responsible for delivering the `syscall`, `systypes` and `svc_exhange` public interface.
+In the newly defined architecture, the UAPI would be only responsible for delivering the `syscall`, `systypes` and `svc_exhange` public interface, and `ffi_c` for extern C symbols of the other modules (meaning `syscall` and `svc_exchange` API.
 
 The upper Rust and C layers would then be implemented in:
 
-   * shield-rs Crate for the Rust runtime
-   * shield library for the C runtime
+   * shield-rs Crate for the Rust runtime (containing above Rust code)
+   * shield library for the C runtime (containing above C code)
 
 The shield library for the C runtime will then no more hold the POSIX compliance implementation, which would be pushed up to a higher level interface library responsible exclusively of the POSIX compliance.
 
