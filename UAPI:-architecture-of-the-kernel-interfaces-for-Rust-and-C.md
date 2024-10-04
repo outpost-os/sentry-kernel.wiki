@@ -77,7 +77,7 @@ struct Task<'a> {
 }
 
 struct TaskHandle {
-    label: u32
+    label: u32,
     identifier: u32
 }
 
