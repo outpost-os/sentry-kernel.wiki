@@ -153,8 +153,12 @@ end:
 
 Status send_signal(taskh_t target, Signal sig)
 {
-    Status res = sys_send_signal(target, sig);
-    return res;
+    return sys_send_signal(target, sig);
+}
+
+Status start(taskh_t target, Signal sig)
+{
+    return sys_start(target);
 }
 ```
 
