@@ -108,7 +108,7 @@ impl TaskHandle {
 }
 
 fn main() {
-    let mut task_handle = TaskHandle(label: 0xf0010022);
+    let mut task_handle = TaskHandle(label: 0xf0010022, identifier: 0);
     let mut Task = task_handle.get();
     task.send_signal(Signal::Pipe);
 }
