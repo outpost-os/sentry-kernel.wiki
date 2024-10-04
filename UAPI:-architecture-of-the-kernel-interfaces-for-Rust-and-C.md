@@ -156,7 +156,7 @@ Status send_signal(taskh_t target, Signal sig)
     return sys_send_signal(target, sig);
 }
 
-Status start(taskh_t target, Signal sig)
+Status start(taskh_t target)
 {
     return sys_start(target);
 }
