@@ -218,5 +218,3 @@ fn main() {
     shm.foo();
 }
 ```
-
-### Role repartition
