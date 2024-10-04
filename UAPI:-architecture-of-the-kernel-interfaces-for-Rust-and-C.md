@@ -83,8 +83,10 @@ struct TaskHandle {
 
 impl<'a> Task<'a> {
     /// get back handle from label set at object creation time
-    fn get_handle(&self) => Status {
-        syscall::get_task_handle(self.r_label)?svc_exchange::copy_from(u32, &self.r_handle.identifier)
+    /// Returns Status from consecutively the syscall and the exchange primitive, falling back
+    /// to the first failing
+    fn get(&self) => Status {
+        syscall::get_task_handle(self.label)?svc_exchange::copy_from(u32, &self.r_handle.identifier)
     }
 }
 
@@ -99,7 +101,8 @@ impl TaskHandle {
 }
 
 fn main() {
-    let mut task_handle = TaskHandle { label: 0xAA };
+    let mut task_handle = TaskHandle(label: 0xf0010022);
+    task_handle.get();
     task_handle.send_signal(Signal::Pipe);
 }
 ```
