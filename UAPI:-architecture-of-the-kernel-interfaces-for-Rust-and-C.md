@@ -72,6 +72,9 @@ UAPI crate, that is stored in the Sentry kernel repository, hold the syscall and
 A typical Rust oriented implementation of task handles would be the following:
 
 ```rust
+use sentry_uapi::svc_exchange;
+use sentry_uapi::syscall;
+
 struct Task<'a> {
     label: &'a TaskLabel
     handle: u32
