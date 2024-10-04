@@ -89,6 +89,9 @@ impl<'a> Task<'a> {
     fn send_signal(&self, sig: Signal) => Status {
         syscall::send_signal(self.handle.identifier, sig)
     }
+    fn start(&self) => Status {
+        syscall::start(self.handle.identifier)
+    }
 
 }
 
