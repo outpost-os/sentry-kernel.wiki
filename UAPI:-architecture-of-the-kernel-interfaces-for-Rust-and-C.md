@@ -75,6 +75,28 @@ These two libraries are then:
 
 ![UAPI architecture](https://lucid.app/publicSegments/view/4145699b-7189-4793-9e46-602cf9ed2320/image.png)
 
+
+### About ABI compliance with multi-repo
+
+Such an architecture will include three repositories:
+
+   * the Sentry kernel, that include the low level UAPI library in Rust
+   * the shield-rs crate
+   * the shield C library
+
+Since the startup of Sentry, the kernel API (and ABI) has been designed so that ABI breaks are
+reduced as much as possible, meaning in exceptional cases only. Moreover:
+
+   * UAPI ABI is not SoC-specific
+   * UAPI API is not arch-specific
+   * UAPI API is not product specific
+   * Starting with 1.0.0, UAPI is kept retro-compatible. In case of exceptional upgrade of UAPI interface
+      * major version is upgraded
+      * the newly implemented interface is added instead alongisde of the old one
+      * the old interface is kept for at least 2 consecutive major versions
+
+These requirements ensure safe usage of UAPI by other components including `shield` and `shield-rs`, allowing long-time upgrade time.
+
 ### Rust objects and C access to the same ressource
 
 
