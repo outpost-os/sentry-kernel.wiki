@@ -133,13 +133,17 @@ Configuring and setting streams is based on the following UAPI definition (Rust 
 
       Get back informations about the stream declaration. All these infos are mostly build-time forged, and avoid any devicetree parsing at application level, using this structure instead. This API is not made to be highly performant, in opposition with the `sys_dma_get_stream_status()` one.
 
-   * `sys_dma_stop_stream(dmah: dmah_t) -> Status`:
+   * `sys_dma_suspend_stream(dmah: dmah_t) -> Status`:
 
-      Stop a previously started DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
+      Suspend a previously started DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
+
+   * `sys_dma_resume_stream(dmah: dmah_t) -> Status`:
+
+      Resume a previously suspended DMA stream. Useful for circular DMA streams for e.g. or for SW/HW sync requirement
 
    * `sys_dma_unassign_stream(dmah: dmah_t) -> Status`:
 
-      Unassign current stream for the associated DMA controller's channel. This allows a given task to consecutively spawn different DMA streams using the same channel
+      Unassign current stream for the associated DMA controller's channel. This allows a given task to consecutively spawn different DMA streams using the same channel. If the stream was assigned, it only unassign it. If the stream was suspended, it is reset before unassign.
 
 
 
